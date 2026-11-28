@@ -201,3 +201,24 @@ func TestColumnWidths(t *testing.T) {
 	require.NoError(t, jsonx.Open(&pr, fn))
 	assert.Equal(t, map[string]float32{"JobID": 80}, pr.JobsColumnWidths)
 }
+
+// TestIsProjectDir tests that the home directory, whose simdata is the
+// common collection of the simdata of the projects, is not a project, as
+// when the app starts there (restored by core when not started from a
+// terminal), so that it shows the recent projects.
+func TestIsProjectDir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.NoError(t, os.MkdirAll(filepath.Join(home, "simdata", "mysim"), 0755))
+	assert.False(t, isProjectDir(home))
+	sim := filepath.Join(home, "sims", "mysim")
+	require.NoError(t, os.MkdirAll(sim, 0755))
+	assert.False(t, isProjectDir(sim))
+	assert.Equal(t, filepath.Join(sim, ProjectFilename), projectFile(filepath.Join(sim, "main.go")), "not that of the home directory")
+	require.NoError(t, os.Symlink(filepath.Join(home, "simdata", "mysim"), filepath.Join(sim, "simdata")))
+	assert.True(t, isProjectDir(sim))
+	other := filepath.Join(home, "other")
+	require.NoError(t, os.MkdirAll(other, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(other, ProjectFilename), []byte("{}"), 0644))
+	assert.True(t, isProjectDir(other))
+}

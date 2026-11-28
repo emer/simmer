@@ -68,7 +68,7 @@ func projectFile(path string) string {
 		path = filepath.Dir(path)
 	}
 	for dir := path; ; {
-		if isFile(filepath.Join(dir, ProjectFilename)) || isDir(filepath.Join(dir, "simdata")) {
+		if isProjectDir(dir) {
 			return filepath.Join(dir, ProjectFilename)
 		}
 		parent := filepath.Dir(dir)
@@ -91,6 +91,31 @@ func gitVersion(dir string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// isProjectDir returns whether the given directory is that of a project:
+// it has a simmer.json file, or a simdata directory, except for the home
+// directory, whose simdata is the common collection of the simdata of the
+// projects (see [Simmer.NewProject]), not a project.
+func isProjectDir(dir string) bool {
+	if isFile(filepath.Join(dir, ProjectFilename)) {
+		return true
+	}
+	if home, err := os.UserHomeDir(); err == nil && sameDir(dir, home) {
+		return false
+	}
+	return isDir(filepath.Join(dir, "simdata"))
+}
+
+// sameDir returns whether the given directories are the same, after
+// evaluating symbolic links.
+func sameDir(a, b string) bool {
+	ea, err1 := filepath.EvalSymlinks(a)
+	eb, err2 := filepath.EvalSymlinks(b)
+	if err1 != nil || err2 != nil {
+		return filepath.Clean(a) == filepath.Clean(b)
+	}
+	return ea == eb
 }
 
 // isDir returns whether the given path is a directory, without logging
@@ -168,7 +193,7 @@ func openInNewApp(fn string) error {
 func (sr *Simmer) openProject(fn string) error {
 	dir := filepath.Dir(fn)
 	hasFile := isFile(fn)
-	if !hasFile && !isDir(filepath.Join(dir, "simdata")) {
+	if !hasFile && !isProjectDir(dir) {
 		return fmt.Errorf("%s is not a simmer project: it has no %s file, or simdata directory (see New project)", dir, ProjectFilename)
 	}
 	sr.StartDir = dir

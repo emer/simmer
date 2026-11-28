@@ -127,7 +127,7 @@ func Interactive(c *interpreter.Config, in *interpreter.Interpreter) error {
 	path := startProject
 	if path == "" {
 		wd, _ := os.Getwd()
-		if isFile(filepath.Join(wd, ProjectFilename)) || isDir(filepath.Join(wd, "simdata")) {
+		if isProjectDir(wd) {
 			path = wd
 		}
 	}
