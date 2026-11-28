@@ -94,17 +94,21 @@ func gitVersion(dir string) string {
 }
 
 // isProjectDir returns whether the given directory is that of a project:
-// it has a simmer.json file, or a simdata directory, except for the home
-// directory, whose simdata is the common collection of the simdata of the
-// projects (see [Simmer.NewProject]), not a project.
+// it has a simmer.json file, or a simdata directory. The home directory is
+// never a project: its simdata is the common collection of the simdata of
+// the projects (see [Simmer.NewProject]), and it is where apps start when
+// not started from a terminal.
 func isProjectDir(dir string) bool {
-	if isFile(filepath.Join(dir, ProjectFilename)) {
-		return true
-	}
-	if home, err := os.UserHomeDir(); err == nil && sameDir(dir, home) {
+	if isHomeDir(dir) {
 		return false
 	}
-	return isDir(filepath.Join(dir, "simdata"))
+	return isFile(filepath.Join(dir, ProjectFilename)) || isDir(filepath.Join(dir, "simdata"))
+}
+
+// isHomeDir returns whether the given directory is the home directory.
+func isHomeDir(dir string) bool {
+	home, err := os.UserHomeDir()
+	return err == nil && sameDir(dir, home)
 }
 
 // sameDir returns whether the given directories are the same, after
@@ -192,6 +196,9 @@ func openInNewApp(fn string) error {
 // defaults.goal script (see [Simmer.migrateProject]).
 func (sr *Simmer) openProject(fn string) error {
 	dir := filepath.Dir(fn)
+	if isHomeDir(dir) {
+		return fmt.Errorf("the home directory %s is not a simmer project: its simdata is that of all of the projects", dir)
+	}
 	hasFile := isFile(fn)
 	if !hasFile && !isProjectDir(dir) {
 		return fmt.Errorf("%s is not a simmer project: it has no %s file, or simdata directory (see New project)", dir, ProjectFilename)
