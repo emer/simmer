@@ -25,7 +25,6 @@ import (
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/styles"
-	"cogentcore.org/lab/goal/interpreter"
 	"cogentcore.org/lab/lab"
 	"cogentcore.org/lab/table"
 )
@@ -177,7 +176,6 @@ func (sr *Simmer) openProject(fn string) error {
 	goalrun.Run("@0")
 	goalrun.Run("cd", dir)
 	sr.SetDataRoot(filepath.Join(dir, "simdata"))
-	sr.SetScriptsDir(filepath.Join(sr.DataRoot, "labscripts"))
 
 	pr := &sr.Project
 	*pr = Project{StartDir: dir, DataRoot: sr.DataRoot}
@@ -196,7 +194,6 @@ func (sr *Simmer) openProject(fn string) error {
 	}
 
 	sr.JobsTable = table.New()
-	sr.UpdateScripts() // automatically runs lowercase init scripts
 	if err := sr.connectServer(); err != nil {
 		core.ErrorSnackbar(sr, err)
 	}
@@ -270,9 +267,8 @@ func (sr *Simmer) EditProject() { //types:add
 
 // NewProject makes a new simulation project for the simulation in the
 // given directory, named as the directory, and opens it: it makes the
-// ~/simdata/<name>/<user> directory for its data, with a labscripts
-// directory for its scripts, and a simdata symbolic link to it in the
-// simulation directory, with a simmer.json file for its settings.
+// ~/simdata/<name>/<user> directory for its data, and a simdata symbolic
+// link to it in the simulation directory, with a simmer.json file for its settings.
 // The parts that exist already are kept.
 func (sr *Simmer) NewProject(dir core.Filename) { //types:add
 	if err := sr.newProject(string(dir)); err != nil {
@@ -298,7 +294,7 @@ func (sr *Simmer) newProject(dir string) error {
 	}
 	name := filepath.Base(dir)
 	data := filepath.Join(home, "simdata", name, usr.Username)
-	if err := os.MkdirAll(filepath.Join(data, "labscripts"), 0755); err != nil {
+	if err := os.MkdirAll(data, 0755); err != nil {
 		return err
 	}
 	link := filepath.Join(dir, "simdata")
@@ -329,7 +325,7 @@ func (sr *Simmer) newProject(dir string) error {
 // [ServerParams.SSH]. The script is renamed to defaults.goal.old, so that
 // it is not run again.
 func (sr *Simmer) migrateProject() {
-	fn := filepath.Join(sr.ScriptsDir, "defaults.goal")
+	fn := filepath.Join(sr.DataRoot, "labscripts", "defaults.goal")
 	b, err := os.ReadFile(fn)
 	if err != nil {
 		return
@@ -351,7 +347,7 @@ func (sr *Simmer) migrateProject() {
 	sc := strings.Join(code, "\n")
 	sc = strings.ReplaceAll(sc, "lab.LabBrowser.Config", "lab.LabBrowser.Project")
 	sc = regexp.MustCompile(`\bcf\.Project\b`).ReplaceAllString(sc, "cf.Name")
-	in := sr.Interpreter.(*interpreter.Interpreter)
+	in := sr.Interpreter
 	clearErrors() // of the commands before, which would stop it
 	if _, _, err := in.Eval(sc); err != nil {
 		slog.Error("Simmer: could not move the settings of defaults.goal to "+ProjectFilename, "Error", err)

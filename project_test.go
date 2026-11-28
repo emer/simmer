@@ -40,7 +40,7 @@ func TestNewProject(t *testing.T) {
 	usr, err := user.Current()
 	require.NoError(t, err)
 	data := filepath.Join(os.Getenv("HOME"), "simdata", "mysim", usr.Username)
-	assert.DirExists(t, filepath.Join(data, "labscripts"))
+	assert.DirExists(t, data)
 	link, err := os.Readlink(filepath.Join(sim, "simdata"))
 	require.NoError(t, err)
 	assert.Equal(t, data, link)

@@ -21,15 +21,15 @@ import (
 	"cogentcore.org/core/core"
 	"cogentcore.org/core/events"
 	"cogentcore.org/core/icons"
+	"cogentcore.org/core/mvmcore"
 	"cogentcore.org/core/styles"
 	"cogentcore.org/core/tree"
 	"cogentcore.org/lab/goal"
 	"cogentcore.org/lab/goal/interpreter"
 	"cogentcore.org/lab/lab"
-	"cogentcore.org/lab/lab/labscripts"
-	_ "cogentcore.org/lab/lab/labscripts"
 	"cogentcore.org/lab/mvmlab"
 	"cogentcore.org/lab/mvmlab/labsymbols"
+	"cogentcore.org/lab/notebook"
 	"cogentcore.org/lab/table"
 	"cogentcore.org/lab/tensorcore"
 	"github.com/emer/simmer/baremetal"
@@ -73,6 +73,10 @@ End, string
 type Simmer struct {
 	core.Frame
 	lab.Browser
+
+	// Interpreter is the goal interpreter of simmer, which runs its goal
+	// shell in the terminal, and the commands of its jobs.
+	Interpreter *interpreter.Interpreter `set:"-" display:"-"`
 
 	// Project has the settings of the open simulation project,
 	// which are saved in its simmer.json file.
@@ -164,13 +168,17 @@ func NewSimmerWindow(in *interpreter.Interpreter) (*core.Body, *Simmer) {
 // all the different simulations being run (see [Simmer.NewProject]).
 func (sr *Simmer) InitSimmer() {
 	openRecentProjects()
-	labscripts.InitInterpreter(&sr.Browser)
-	in, _ := labscripts.Interpreter(&sr.Browser)
+	if sr.Interpreter == nil {
+		sr.Interpreter = interpreter.NewInterpreter(interpreter.Options{})
+	}
+	in := sr.Interpreter
 	// our Simmer is available as lab.LabBrowser
 	labsymbols.Load()
 	labValues := maps.Clone(labsymbols.Values["cogentcore.org/lab/lab"])
 	labValues["LabBrowser"] = reflect.ValueOf(&sr)
-	mvmlab.UseGUI(in, map[string]map[string]reflect.Value{"cogentcore.org/lab/lab": labValues})
+	mvmlab.UseGUI(in, map[string]map[string]reflect.Value{"cogentcore.org/lab/lab": labValues}, sr.simmerValues())
+	// the notebooks get the simmer functions too
+	mvmcore.Interpreters["Goal"] = sr.newNotebookInterpreter
 	in.Config()
 	lab.LabBrowser = &sr.Browser
 	lab.Lab = sr.Browser.Tabs
@@ -210,12 +218,20 @@ func (sr *Simmer) Init() {
 			tree.AddChildAt(w, "filetree", func(w *lab.DataTree) {
 				sr.Files = w
 			})
+			// the data in tensorfs, as of notebooks, below a separator
+			tree.AddChildAt(w, "datasep", func(w *core.Separator) {})
+			tree.AddChildAt(w, "datatree", func(w *lab.DataTree) {
+				sr.DataFiles = w
+			})
 		})
 		sr.AddTabsTerminal(w)
 	})
 	sr.Updater(func() {
 		if sr.Files != nil {
 			sr.Files.Tabber = sr.Tabs
+		}
+		if sr.DataFiles != nil {
+			sr.DataFiles.Tabber = sr.Tabs
 		}
 	})
 }
@@ -278,6 +294,7 @@ func (sr *Simmer) MakeToolbar(p *tree.Plan) {
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(sr.ParamSearch).SetIcon(icons.Search)
 	})
+	tree.Add(p, func(w *core.Separator) {})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(sr.Results).SetIcon(icons.Open)
 	})
@@ -287,6 +304,7 @@ func (sr *Simmer) MakeToolbar(p *tree.Plan) {
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(sr.Diff).SetIcon(icons.Difference)
 	})
+	tree.Add(p, func(w *core.Separator) {})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(sr.Plot).SetIcon(icons.ShowChart)
 	})
@@ -296,6 +314,8 @@ func (sr *Simmer) MakeToolbar(p *tree.Plan) {
 			w.Args[0].SetValue(slices.Clone(sr.Project.GroupColumns)) // prompt with the saved columns
 		})
 	})
+	notebook.MakeMenuButton(p, sr.Tabs)
+	tree.Add(p, func(w *core.Separator) {})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(sr.Cancel).SetIcon(icons.Refresh)
 	})

@@ -150,7 +150,7 @@ type FilterResults struct {
 }
 
 func (fp *FilterResults) Defaults() {
-	fp.FileContains = "_epc"
+	fp.FileContains = "_epoch"
 	fp.Ext = ".tsv"
 	fp.Fetch = true
 }
@@ -210,13 +210,14 @@ type JobParams struct {
 }
 
 func (jp *JobParams) Defaults() {
-	jp.NRuns = 10
-	jp.Hours = 1
+	jp.NRuns = 1
+	jp.Hours = 24
 	jp.Memory = 1
 	jp.Tasks = 1
 	jp.CPUsPerTask = 8
 	jp.TasksPerNode = 1
 	jp.GPUs = 1
+	jp.SubCmd = true
 }
 
 // Project holds all of the user-settable parameters of a simulation
@@ -255,6 +256,7 @@ type Project struct {
 	ExcludeNodes string
 
 	// ExtraFiles has extra files to upload with job submit, from same dir.
+	// Typically include config_job.toml
 	ExtraFiles []string
 
 	// ExtraDirs has subdirs with other files to upload with job submit
@@ -289,7 +291,7 @@ type Project struct {
 
 	// TimeFormat is the format for timestamps,
 	// defaults to "2006-01-02 15:04:05 MST"
-	TimeFormat string `default:"2006-01-02 15:04:05 MST"`
+	TimeFormat string
 
 	// Filter has parameters for filtering results.
 	Filter FilterResults
@@ -329,12 +331,13 @@ func (cf *Project) Defaults() {
 	cf.User = os.Getenv("USER")
 	_, pj := filepath.Split(cf.StartDir)
 	cf.Name = pj
-	cf.Job.Defaults()
 	cf.Server.Defaults()
+	cf.Job.Defaults()
+	cf.GroupColumns = []string{"Epoch"}
 	cf.FetchFiles = "*.tsv job.label"
+	cf.ExtraFiles = []string{"config_job.toml"}
 	cf.Filter.Defaults()
 	cf.TimeFormat = "2006-01-02 15:04:05 MST"
-	cf.GroupColumns = []string{"Epoch"}
 }
 
 func (cf *Project) Update() {

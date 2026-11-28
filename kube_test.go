@@ -202,8 +202,8 @@ func TestKubeScriptBuildFail(t *testing.T) {
 	sr := kubeTestSimmer()
 	tmp := t.TempDir()
 	sfile, r, runVar := kubeScriptFile(t, sr, Kube, tmp, "ore00013", map[string]string{
-		"go.mod":  "module emer/mysim\n\ngo 1.22\n",
-		"main.go": "package main\n\nfunc main() { undefinedThing() }\n",
+		"go.mod":        "module emer/mysim\n\ngo 1.22\n",
+		"mysim/main.go": "package main\n\nfunc main() { undefinedThing() }\n", // SubCmd builds in mysim
 	})
 	for _, run := range []string{"0", "1"} {
 		cmd := exec.Command("bash", sfile)

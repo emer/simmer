@@ -21,7 +21,7 @@ The settings of a project are in the `simmer.json` file in the directory of the 
 
 `New project` makes a new project for the simulation in a given directory: the local data goes into paths like this:
 
-`~/simdata/simname/user` with `jobs` and `labscripts` subdirectories
+`~/simdata/simname/user` with a `jobs` subdirectory
 
 with a `simdata` symbolic link to it in the directory of the simulation, and a `simmer.json` file.
 

@@ -35,7 +35,7 @@ func TestTerminalServer(t *testing.T) {
 	homedir.Reset()
 	t.Chdir(t.TempDir())
 	sim := filepath.Join(t.TempDir(), "termsim")
-	require.NoError(t, os.MkdirAll(filepath.Join(sim, "simdata", "labscripts"), 0755))
+	require.NoError(t, os.MkdirAll(filepath.Join(sim, "simdata"), 0755))
 	in := interpreter.NewInterpreter(interpreter.Options{})
 	in.HistFile = filepath.Join(t.TempDir(), "history")
 	b, sr := NewSimmerWindow(in)
