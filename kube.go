@@ -382,6 +382,9 @@ func (sr *Simmer) WriteKubeScript(w io.Writer, jid, args string) {
 	fmt.Fprintf(w, "WS=%s\n", shq(sr.kubeSourceDir(jid)))
 	fmt.Fprintf(w, "RUN=${JOB_COMPLETION_INDEX:-${ACTL_WORKER_RANK:-0}}\n")
 	fmt.Fprintf(w, "NRUNS=%d\n", nruns)
+	// for the SetupScript etc, e.g., to link to data on the shared volume:
+	// ln -s ${SIMMER_SHARED:-$HOME}/images/x images
+	fmt.Fprintf(w, "export SIMMER_SHARED=%s\n", shq(sr.kubeMount()))
 	fmt.Fprintf(w, "export GOCACHE=%s GOMODCACHE=%s\n", shq(gohome+"/cache"), shq(gohome+"/mod"))
 	fmt.Fprintf(w, "export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/tmp} # for glfw, which the sims link\n")
 	// gomlx XLA downloads its PJRT plugins and the CUDA libraries (~2.5 GB)

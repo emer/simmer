@@ -223,6 +223,15 @@ func TestKubeScriptBuildFail(t *testing.T) {
 }
 
 // TestRunArgs tests that the run args are passed only for more than one run.
+// TestKubeScriptShared tests that the worker script exports the mount of
+// the shared volume, for the SetupScript.
+func TestKubeScriptShared(t *testing.T) {
+	sr := kubeTestSimmer()
+	var b bytes.Buffer
+	sr.WriteKubeScript(&b, "ore00012", "")
+	assert.Contains(t, b.String(), "export SIMMER_SHARED='/mnt/obelisk-shared'\n")
+}
+
 func TestRunArgs(t *testing.T) {
 	sr := kubeTestSimmer()
 	assert.Equal(t, " -run.run $RUN -run.runs 1", sr.runArgs("$RUN"))
