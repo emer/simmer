@@ -18,7 +18,7 @@ require (
 	github.com/Bios-Marcel/wastebasket/v2 v2.0.3 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/adrg/strutil v0.3.1 // indirect
-	github.com/alecthomas/chroma/v3 v3.1.0 // indirect
+	github.com/alecthomas/chroma/v3 v3.1.1 // indirect
 	github.com/andybalholm/cascadia v1.3.3 // indirect
 	github.com/anthonynsimon/bild v0.14.0 // indirect
 	github.com/asticode/go-astiav v0.43.0 // indirect
