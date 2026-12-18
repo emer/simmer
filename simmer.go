@@ -185,6 +185,8 @@ func (sr *Simmer) InitSimmer() {
 	goalrun = in.Goal
 	// kubesh: a shell in the helper pod, on the shared volume of the jobs
 	goalrun.AddCommand("kubesh", sr.kubeShell)
+	// kubecp: copies files to and from the shared volume of the jobs
+	goalrun.AddCommand("kubecp", sr.kubeCopy)
 	sr.JobsTable = table.New()
 
 	// used for the projects that are not slurm
@@ -334,7 +336,7 @@ func (sr *Simmer) MakeToolbar(p *tree.Plan) {
 	tree.Add(p, func(w *core.Button) {
 		w.SetText("README").SetIcon(icons.FileMarkdown).
 			SetTooltip("open README help file").OnClick(func(e events.Event) {
-			core.TheApp.OpenURL("https://github.com/cogentcore/lab/blob/main/examples/simmer/README.md")
+			core.TheApp.OpenURL("https://github.com/emer/simmer/blob/main/README.md")
 		})
 	})
 }

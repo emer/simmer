@@ -70,6 +70,9 @@ For both:
 
 * `Status` and `Fetch` (and the upload of `Kube`) use the shared volume through a small helper pod, `simmer-<user>-<pvc>`, which mounts it (alpine, `sleep infinity`), with `kubectl exec`. Simmer creates it when it is not running. Delete it with `kubectl delete pod -n <namespace> simmer-<user>-<pvc>` when it is not needed.
 
+* `kubesh` in the terminal (goal) opens a shell in the helper pod, in the jobs directory of the project on the shared volume, to look at the files of the jobs there: `cd ore00041; tail job.0.out`. With args, it runs them there as a command instead: `kubesh du -sh *`. It sets the kubeconfig and namespace of the project, and makes the helper pod if it is not running. Without simmer, the same is: `KUBECONFIG=~/.kube/astera-sh-oidc.yaml kubectl -n <namespace> exec -it simmer-<user>-<pvc> -- sh` (the files are in `/mnt/<pvc>/simserver/<sim>/<user>/jobs`). `actl mount <pvc> <dir>` mounts the shared volume on your computer instead (with sshfs), to browse it there.
+* `kubecp` in the terminal copies files between your computer and the shared volume, as `scp` does: remote paths start with `:` and are relative to the jobs directory of the project (where `kubesh` starts), and the last arg is the destination. `kubecp lip_pretrained.wts.gz :` uploads a file to the jobs directory, where a job finds it as `../lip_pretrained.wts.gz` (the jobs run in their own directory there, as on slurm); `kubecp :ore00041/job.0.out .` downloads a file. It copies files, not directories.
+
 * `Cancel` deletes the Job (`kubectl delete job`) or Entry (`actl queue delete`); `Delete` and `Archive` also delete the results on the shared volume. `Queue` shows the Jobs and pods of the user (`kubectl get`), or `actl queue list` and `actl queue pools`.
 
 * The [docker](docker) directory has the Dockerfile of the image, with Go and Vulkan, and how to build it in the cluster and give the pods access to it (`K8s.ServiceAccount`).
@@ -89,9 +92,5 @@ For both:
 * `Plot` plots combined data across any selected files in `Results` tab, allowing you to compare them, using the `JobLabel` as a legend so each job has its own line color.
 
 * `Diff` shows a diff browser for any two selected Jobs, or one selected job vs. the current sim working directory -- key for tracking changes made across jobs.
-
-# TODO
-
-* consat: plot mean function on test epoch is losing the TrainEpoch fields
 
 

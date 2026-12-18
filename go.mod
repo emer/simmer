@@ -3,8 +3,8 @@ module github.com/emer/simmer
 go 1.27.0
 
 require (
-	cogentcore.org/core v0.5.60
-	cogentcore.org/lab v0.2.29
+	cogentcore.org/core v0.5.67
+	cogentcore.org/lab v0.2.31
 	github.com/mitchellh/go-homedir v1.1.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/mod v0.41.0
@@ -18,7 +18,7 @@ require (
 	github.com/Bios-Marcel/wastebasket/v2 v2.0.3 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/adrg/strutil v0.3.1 // indirect
-	github.com/alecthomas/chroma/v3 v3.0.0-alpha.5.0.20261015230651-e17ffc9bfce4 // indirect
+	github.com/alecthomas/chroma/v3 v3.1.0 // indirect
 	github.com/andybalholm/cascadia v1.3.3 // indirect
 	github.com/anthonynsimon/bild v0.14.0 // indirect
 	github.com/asticode/go-astiav v0.43.0 // indirect
@@ -37,9 +37,9 @@ require (
 	github.com/cogentcore/mvm v0.0.0-20261128220831-b69c3e55c816 // indirect
 	github.com/cogentcore/readline v0.1.4-0.20261119092756-95afccb36c85 // indirect
 	github.com/cogentcore/star-tex v0.7.2-0.20260625151004-a16970c7d698 // indirect
-	github.com/cogentcore/typesetting v0.0.0-20261022123550-2cd93a91580e // indirect
+	github.com/cogentcore/typesetting v0.0.0-20261213152058-956635325caa // indirect
 	github.com/creack/pty v1.1.24 // indirect
-	github.com/dlclark/regexp2/v2 v2.7.1 // indirect
+	github.com/dlclark/regexp2/v2 v2.10.1 // indirect
 	github.com/faiface/beep v1.1.0 // indirect
 	github.com/go-fonts/latin-modern v0.3.3 // indirect
 	github.com/gobwas/glob v0.2.3 // indirect
@@ -67,10 +67,10 @@ require (
 	github.com/pkg/sftp v1.13.12 // indirect
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
-	github.com/sgtdi/fswatcher v1.3.0 // indirect
+	github.com/sgtdi/fswatcher/v2 v2.1.0 // indirect
 	github.com/tdewolff/parse/v2 v2.8.5 // indirect
 	github.com/yuin/goldmark/v2 v2.1.16 // indirect
-	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/exp v0.0.0-20260112195511-716be5621a96 // indirect
 	golang.org/x/exp/shiny v0.0.0-20240416160154-fe59bbe5cc7f // indirect
@@ -78,7 +78,7 @@ require (
 	golang.org/x/mobile v0.0.0-20231127183840-76ac6878050a // indirect
 	golang.org/x/net v0.61.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.47.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/tools v0.51.0 // indirect

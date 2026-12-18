@@ -343,6 +343,68 @@ func (sr *Simmer) kubeShell(args ...string) {
 	kubectl -n {ns} exec -it {pod} -- sh -c {sh}
 }
 
+// kubeCopy is the kubecp command of the terminal: it copies files between
+// this computer and the shared volume, through the helper pod, as scp
+// does: the remote paths start with ":", relative to the jobs directory of
+// the project (where kubesh starts), and the last arg is the destination,
+// which can be a directory. For example, kubecp x.wts.gz : uploads
+// x.wts.gz to the jobs directory, and kubecp :ore00041/job.0.out .
+// downloads that file. It copies files only, not directories.
+func (sr *Simmer) kubeCopy(args ...string) {
+	if st := sr.Project.Server.Server; st != Kube && st != Astera {
+		fmt.Println("kubecp: the server of the project is not Kube or Astera")
+		return
+	}
+	if len(args) < 2 {
+		fmt.Println("usage: kubecp <file>... :<dest> (upload), or kubecp :<file>... <dest> (download); remote paths are relative to the jobs directory")
+		return
+	}
+	jobs := path.Dir(sr.KubeJobPath("_"))
+	remote := func(p string) (string, bool) {
+		if !strings.HasPrefix(p, ":") {
+			return p, false
+		}
+		p = p[1:]
+		if !path.IsAbs(p) {
+			p = path.Join(jobs, p)
+		}
+		return p, true
+	}
+	dst, dstRemote := remote(args[len(args)-1])
+	sr.kubeStart()
+	for _, a := range args[:len(args)-1] {
+		clearErrors()
+		src, srcRemote := remote(a)
+		if srcRemote == dstRemote {
+			fmt.Println("kubecp:", a, "->", args[len(args)-1], ": one of the source and destination must be remote (start with :) and the other local")
+			return
+		}
+		var err error
+		if dstRemote {
+			if st, serr := os.Stat(src); serr != nil || st.IsDir() {
+				fmt.Println("kubecp:", src, "is not a file")
+				continue
+			}
+			b := shq(path.Base(filepath.ToSlash(src)))
+			script := "d=" + shq(dst) + "; [ -d \"$d\" ] && d=\"$d\"/" + b + "; mkdir -p \"$(dirname \"$d\")\" && cat > \"$d\" && echo \"$d\""
+			err = sr.kubeExecFrom(script, src)
+		} else {
+			d := dst
+			if st, serr := os.Stat(d); serr == nil && st.IsDir() {
+				d = filepath.Join(d, path.Base(src))
+			}
+			if err = sr.kubeExecTo("cat "+shq(src), d); err != nil {
+				os.Remove(d)
+			} else {
+				fmt.Println(d)
+			}
+		}
+		if err != nil {
+			fmt.Println("kubecp:", a, err)
+		}
+	}
+}
+
 // shq quotes s for sh.
 func shq(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"

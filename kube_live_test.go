@@ -81,3 +81,42 @@ func TestKubeLive(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "No such file")
 }
+
+// TestKubeCopyLive tests kubecp on a real cluster: it uploads a file to a
+// directory of the jobs directory, and downloads it back. It runs only with
+// SIMMER_KUBE_NS set to the namespace (see [TestKubeLive]).
+func TestKubeCopyLive(t *testing.T) {
+	ns := os.Getenv("SIMMER_KUBE_NS")
+	if ns == "" {
+		t.Skip("SIMMER_KUBE_NS is not set")
+	}
+	sr := kubeTestSimmer()
+	sr.Project.Name = "simmertest"
+	sr.Project.Server.Server = Astera
+	sr.Project.Server.K8s.Namespace = ns
+	sr.Project.Update()
+	r := sr.KubeJobPath("cptest")
+	defer sr.kubeExec("rm -rf " + shq(r))
+	_, err := sr.kubeExec("rm -rf " + shq(r) + " && mkdir -p " + shq(r))
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	data := strings.Repeat("some data\x00\x01\n", 100000)
+	src := filepath.Join(dir, "x.bin")
+	require.NoError(t, os.WriteFile(src, []byte(data), 0644))
+	sr.kubeCopy(src, ":cptest") // into the existing directory
+	sr.kubeCopy(src, ":cptest/sub/y.bin")
+	out, err := sr.kubeExec("cd " + shq(r) + " && wc -c x.bin sub/y.bin")
+	require.NoError(t, err)
+	assert.Contains(t, out, "1200000 x.bin")
+	assert.Contains(t, out, "1200000 sub/y.bin")
+
+	down := filepath.Join(dir, "down")
+	require.NoError(t, os.Mkdir(down, 0755))
+	sr.kubeCopy(":cptest/x.bin", ":cptest/sub/y.bin", down)
+	for _, f := range []string{"x.bin", "y.bin"} {
+		b, err := os.ReadFile(filepath.Join(down, f))
+		require.NoError(t, err)
+		assert.Equal(t, data, string(b))
+	}
+}
