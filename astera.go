@@ -222,11 +222,11 @@ func (sr *Simmer) DeleteJobsAstera(jobs []string) error {
 }
 
 // QueueAstera shows the Entries of the user and the pools of the namespace,
-// with the load of the queue: the Entries of all users in the namespace,
-// the resources allocated and requested in the KAI queue of the namespace
-// and that of its pool (all the queues in it), and the free resources of
-// the nodes of the namespace (with the workspace pods, which are not in
-// the queue).
+// with the node of each worker of the Entries that are running, and the
+// load of the queue: the Entries of all users in the namespace, the
+// resources allocated and requested in the KAI queue of the namespace and
+// that of its pool (all the queues in it), and the free resources of the
+// nodes of the pool of the Queue (see [Simmer.asteraQueueNodes]).
 func (sr *Simmer) QueueAstera() {
 	sr.kubeStart()
 	ts := sr.Tabs.AsLab()
@@ -244,11 +244,31 @@ func (sr *Simmer) QueueAstera() {
 	pools := goalrun.OutputErrOK("actl", "queue", "pools", "-n", ns, "--no-color", "<", "/dev/null")
 	all := goalrun.OutputErrOK("actl", "queue", "list", "-A", "-n", ns, "--no-color", "<", "/dev/null")
 	kai := goalrun.OutputErrOK("kubectl", "get", "queues.scheduling.run.ai", queue, pool, "-o", jp, "<", "/dev/null")
-	nodes := goalrun.OutputErrOK("actl", "pod", "profiles", "--by-node", "-n", ns, "--no-color", "<", "/dev/null")
 	sep := "\n" + strings.Repeat("#", 60) + "\n"
-	out := list + sep + pools + sep
+	out := list + sep
+	wpods := goalrun.OutputErrOK("kubectl", "-n", ns, "get", "pods", "-l", "astera.org/actl-queue=true", "-o", "json", "<", "/dev/null")
+	if workers, err := queueJobsTable([]byte(wpods)); err == nil && workers != "" {
+		out += "Workers of the Entries, with their nodes:\n" + workers + sep
+	}
+	out += pools + sep
 	out += "Entries of all users:\n" + all + sep
 	out += "KAI queues: allocated, requested:\n" + kai + sep
-	out += "Nodes:\n" + nodes + "\n" + time.Now().Format(sr.Project.TimeFormat)
+	out += "Nodes of the Queue in pool " + pool + ": " + sr.asteraQueueNodes(pool) + "\n" + time.Now().Format(sr.Project.TimeFormat)
 	ts.EditorString("Queue", out)
+}
+
+// asteraQueueNodes returns a table of the nodes of the given pool of the
+// Queue, which are those with its kai.scheduler/node-pool label (the nodes
+// of the workspace pods of the pool are not in the Queue), with their free
+// resources, and the GPUs that each namespace uses on them (see
+// [queueNodesTable]).
+func (sr *Simmer) asteraQueueNodes(pool string) string {
+	sel := "kai.scheduler/node-pool=" + pool
+	nodes := goalrun.OutputErrOK("kubectl", "get", "nodes", "-l", sel, "-o", "json", "<", "/dev/null")
+	pods := goalrun.OutputErrOK("kubectl", "get", "pods", "-A", "--field-selector", "status.phase!=Succeeded,status.phase!=Failed", "-o", "json", "<", "/dev/null")
+	t, err := queueNodesTable([]byte(nodes), []byte(pods))
+	if err != nil {
+		return "could not get the nodes and their pods (" + err.Error() + ")"
+	}
+	return t
 }
