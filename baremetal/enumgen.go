@@ -13,7 +13,7 @@ const StatusN Status = 6
 
 var _StatusValueMap = map[string]Status{`NoStatus`: 0, `Pending`: 1, `Running`: 2, `Completed`: 3, `Canceled`: 4, `Errored`: 5}
 
-var _StatusDescMap = map[Status]string{0: `NoStatus is the unknown status state.`, 1: `Pending means the job has been submitted, but not yet run.`, 2: `Running means the job is running.`, 3: `Completed means the job finished on its own, with no error status.`, 4: `Canceled means the job was canceled by the user.`, 5: `Errored means the job quit with an error`}
+var _StatusDocMap = map[Status]string{0: `NoStatus is the unknown status state.`, 1: `Pending means the job has been submitted, but not yet run.`, 2: `Running means the job is running.`, 3: `Completed means the job finished on its own, with no error status.`, 4: `Canceled means the job was canceled by the user.`, 5: `Errored means the job quit with an error`}
 
 var _StatusMap = map[Status]string{0: `NoStatus`, 1: `Pending`, 2: `Running`, 3: `Completed`, 4: `Canceled`, 5: `Errored`}
 
@@ -30,8 +30,8 @@ func (i Status) Int64() int64 { return int64(i) }
 // SetInt64 sets the Status value from an int64.
 func (i *Status) SetInt64(in int64) { *i = Status(in) }
 
-// Desc returns the description of the Status value.
-func (i Status) Desc() string { return enums.Desc(i, _StatusDescMap) }
+// Doc returns the description of the Status value.
+func (i Status) Doc() string { return enums.Doc(i, _StatusDocMap) }
 
 // StatusValues returns all possible values for the type Status.
 func StatusValues() []Status { return _StatusValues }

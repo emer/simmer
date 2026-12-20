@@ -13,7 +13,7 @@ const ServerTypesN ServerTypes = 4
 
 var _ServerTypesValueMap = map[string]ServerTypes{`BareMetal`: 0, `Slurm`: 1, `Kube`: 2, `Astera`: 3}
 
-var _ServerTypesDescMap = map[ServerTypes]string{0: `BareMetal uses the simmer/baremetal job manager which runs jobs through ssh with no job manager on the server.`, 1: `Slurm uses the slurm job manager.`, 2: `Kube runs the jobs on a Kubernetes cluster with kubectl, as standard Indexed Jobs (see kube.go): one Job per simmer job, with one pod per run ([JobParams.NRuns]), on a shared volume ([KubeParams.SharedPVC]). The SSH server is not used.`, 3: `Astera runs the jobs on the Astera Kubernetes cluster, as actl Queue Entries (see astera.go and https://actl.astera.sh), with the Kube mechanisms for the shared volume, status and results.`}
+var _ServerTypesDocMap = map[ServerTypes]string{0: `BareMetal uses the simmer/baremetal job manager which runs jobs through ssh with no job manager on the server.`, 1: `Slurm uses the slurm job manager.`, 2: `Kube runs the jobs on a Kubernetes cluster with kubectl, as standard Indexed Jobs (see kube.go): one Job per simmer job, with one pod per run ([JobParams.NRuns]), on a shared volume ([KubeParams.SharedPVC]). The SSH server is not used.`, 3: `Astera runs the jobs on the Astera Kubernetes cluster, as actl Queue Entries (see astera.go and https://actl.astera.sh), with the Kube mechanisms for the shared volume, status and results.`}
 
 var _ServerTypesMap = map[ServerTypes]string{0: `BareMetal`, 1: `Slurm`, 2: `Kube`, 3: `Astera`}
 
@@ -32,8 +32,8 @@ func (i ServerTypes) Int64() int64 { return int64(i) }
 // SetInt64 sets the ServerTypes value from an int64.
 func (i *ServerTypes) SetInt64(in int64) { *i = ServerTypes(in) }
 
-// Desc returns the description of the ServerTypes value.
-func (i ServerTypes) Desc() string { return enums.Desc(i, _ServerTypesDescMap) }
+// Doc returns the description of the ServerTypes value.
+func (i ServerTypes) Doc() string { return enums.Doc(i, _ServerTypesDocMap) }
 
 // ServerTypesValues returns all possible values for the type ServerTypes.
 func ServerTypesValues() []ServerTypes { return _ServerTypesValues }
