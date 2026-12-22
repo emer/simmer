@@ -138,7 +138,8 @@ func (sr *Simmer) Plot() { //types:add
 		core.MessageSnackbar(sr, "Plot: no results available to plot")
 		return
 	}
-	jis := tv.SelectedIndexesList(false)
+	jis := tv.SelectedIndexes()
+	slices.Reverse(jis) // last first
 	if len(jis) == 0 {
 		core.MessageSnackbar(sr, "Plot: No Results rows selected")
 		return
@@ -174,7 +175,8 @@ func (sr *Simmer) PlotMean(groupColumns []string) { //types:add
 		core.MessageSnackbar(sr, "PlotMean: no results available to plot")
 		return
 	}
-	jis := tv.SelectedIndexesList(false)
+	jis := tv.SelectedIndexes()
+	slices.Reverse(jis) // last first
 	if len(jis) == 0 {
 		core.MessageSnackbar(sr, "PlotMean: No Results rows selected")
 		return
