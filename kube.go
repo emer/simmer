@@ -472,6 +472,7 @@ func (sr *Simmer) WriteKubeScript(w io.Writer, jid, args string) {
 	fmt.Fprintf(w, "mkdir -p \"$X\" \"$HOME/.cache\" && { [ -e \"$HOME/.cache/go-xla\" ] || ln -s \"$X\" \"$HOME/.cache/go-xla\"; }\n")
 	fmt.Fprintf(w, "mkdir -p \"$R\" \"$GOCACHE\" \"$GOMODCACHE\"\n")
 	fmt.Fprintf(w, "cd \"$R\" || exit 1\n")
+	fmt.Fprint(w, simPathEnv)
 	fmt.Fprintf(w, "finish() {\n")
 	fmt.Fprintf(w, "\techo $1 > job.$RUN.exit\n")
 	fmt.Fprintf(w, "\tif [ $(ls -1 job.*.exit | wc -l) -ge $NRUNS ]; then %s > job.end; fi\n", dateCmd)

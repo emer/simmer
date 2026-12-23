@@ -112,6 +112,13 @@ func (sr *Simmer) UpdateSimsAsync() {
 	sr.AsyncUnlock()
 }
 
+// simPathEnv has the job script line, run in the directory of the job, that
+// sets the environment variables for the file names in the sim config files:
+// SIM_HOME is the directory of the job, which is that of the sim, and
+// SIM_DATA is the directory with all of the jobs. See emergent egui.SetPathEnv,
+// which sets them when the sim is run locally.
+const simPathEnv = "export SIM_HOME=\"$PWD\" SIM_DATA=\"$(dirname \"$PWD\")\"\n"
+
 func (sr *Simmer) JobPath(jid string) string {
 	return filepath.Join(sr.DataRoot, "jobs", jid)
 }

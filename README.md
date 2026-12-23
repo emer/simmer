@@ -27,6 +27,16 @@ with a `simdata` symbolic link to it in the directory of the simulation, and a `
 
 The server data goes into similar paths but starting with `~/simserver` instead.
 
+# File names in config files
+
+The job scripts set `SIM_HOME` to the directory of the job, and `SIM_DATA` to the directory with all of the jobs, which can be used in the config files of sims that support it, so that the same names work on the server and locally, where the sim sets them (see `egui.SetPathEnv` in emergent). For example, to start with the weights of another job:
+
+```toml
+StartWeights = "$SIM_DATA/ore00012/MySim_Base_000_000_00100.wts.gz"
+```
+
+A `JobScript` replaces the default script for the slurm and bare metal servers, so these are not set there, unless it does so.
+
 # Server types
 
 ## Slurm

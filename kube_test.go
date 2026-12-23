@@ -157,6 +157,7 @@ func main() {
 		fmt.Println("failing")
 		os.Exit(3)
 	}
+	os.WriteFile("env.txt", []byte(os.Getenv("SIM_HOME")+"\n"+os.Getenv("SIM_DATA")), 0644)
 	os.WriteFile(fmt.Sprintf("mysim_%d_train_epoch.tsv", *run), []byte("Epoch\n1\n"), 0644)
 }
 `}
@@ -182,6 +183,7 @@ func main() {
 			assert.Equal(t, "failing", read("job.1.out"))
 			assert.Equal(t, "Epoch\n1", read("mysim_0_train_epoch.tsv"))
 			assert.Equal(t, "x = 1", read("config_job.toml")) // the job files are copied
+			assert.Equal(t, r+"\n"+filepath.Dir(r), read("env.txt"))
 			assert.NotEmpty(t, read("job.start"))
 			assert.NotEmpty(t, read("job.end"))
 			assert.NotEmpty(t, read("job.0.start"))

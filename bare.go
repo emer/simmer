@@ -71,6 +71,7 @@ func (sr *Simmer) WriteBare(w io.Writer, jid, args string) {
 	fmt.Fprintf(w, "#!/bin/bash -l\n") //  -l = login session, sources your .bash_profile
 
 	fmt.Fprintf(w, "\n\n")
+	fmt.Fprint(w, simPathEnv)
 	if sr.Project.SetupScript != "" {
 		fmt.Fprintln(w, sr.Project.SetupScript)
 	}

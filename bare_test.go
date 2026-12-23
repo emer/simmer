@@ -5,6 +5,8 @@
 package main
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 
 	"cogentcore.org/lab/table"
@@ -69,4 +71,18 @@ func TestActiveJobsSlurm(t *testing.T) {
 	active, others := sr.activeJobsSlurm(ids)
 	assert.Equal(t, []string{"j1", "j3"}, active)
 	assert.Equal(t, []string{"j2", "j4"}, others)
+}
+
+// TestSimPathEnv tests that the slurm and bare metal job scripts set the
+// variables for the file names in the config, before running the sim.
+func TestSimPathEnv(t *testing.T) {
+	sr := kubeTestSimmer()
+	var slurm, bare bytes.Buffer
+	sr.WriteSBatchArray(&slurm, "ore00012", "1", "")
+	sr.WriteBare(&bare, "ore00012", "")
+	for _, s := range []string{slurm.String(), bare.String()} {
+		env, run := strings.Index(s, simPathEnv), strings.Index(s, "-nogui")
+		assert.Greater(t, env, 0)
+		assert.Greater(t, run, env)
+	}
 }
