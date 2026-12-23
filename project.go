@@ -232,9 +232,7 @@ func (sr *Simmer) openProject(fn string) error {
 	RecentProjects.AddPath(fn, core.SystemSettings.SavedPathsMax)
 	saveRecentProjects()
 	sr.Scene.Body.SetTitle("Simmer • " + pr.Name)
-	if tab := sr.Tabs.TabByName("Projects"); tab != nil {
-		sr.Tabs.DeleteTabIndex(tab.IndexInParent())
-	}
+	sr.Tabs.DeleteTab("Projects")
 	sr.UpdateFiles()
 	if sr.Toolbar != nil { // made when the window opens
 		sr.Toolbar.Update()
