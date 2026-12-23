@@ -265,7 +265,8 @@ type Project struct {
 	// (non-code -- see CodeDirs).
 	ExtraDirs []string
 
-	// CodeDirs has subdirs with code to upload with job submit;
+	// CodeDirs has subdirs with code to upload with job submit, with
+	// any files that it embeds (go:embed);
 	// go.mod auto-updated to use. A dir outside the project dir in the
 	// same module, e.g., ../conflict/cfenv for a package shared with a
 	// sibling sim, goes inside the job without its leading ../ elements

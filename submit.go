@@ -86,6 +86,36 @@ func (sr *Simmer) CopyFilesToJob(localSrc, localJob, hostJob string, rws []impor
 	}
 }
 
+// copyEmbedsToJob copies the files that the Go code in localSrc embeds
+// (see [embedFiles]), without which it does not build, to localJob and
+// remote hostJob (@1).
+func (sr *Simmer) copyEmbedsToJob(localSrc, localJob, hostJob string) {
+	fls := embedFiles(localSrc)
+	if len(fls) == 0 {
+		return
+	}
+	clearErrors()
+	errors.Log(sr.connectServer())
+	defer sr.restoreServerDir()()
+	for _, f := range fls {
+		sfn := filepath.Join(localSrc, filepath.FromSlash(f))
+		dfn := filepath.Join(localJob, filepath.FromSlash(f))
+		ddir := filepath.Dir(dfn)
+		goalrun.Run("@0")
+		goalrun.Run("mkdir", "-p", ddir)
+		goalrun.Run("/bin/cp", sfn, dfn)
+		if sr.Project.Server.Server == Slurm {
+			hdir := path.Dir(path.Join(hostJob, f))
+			goalrun.Run("@1")
+			goalrun.Run("cd")
+			goalrun.Run("mkdir", "-p", hdir)
+			goalrun.Run("cd", hdir)
+			goalrun.Run("@0")
+			goalrun.Run("scp", sfn, "@1:"+path.Base(f))
+		}
+	}
+}
+
 // NewJob runs a new job with given parameters.
 // This is run as a separate goroutine!
 func (sr *Simmer) NewJob(jp SubmitParams) {
@@ -137,6 +167,7 @@ func (sr *Simmer) NewJob(jp SubmitParams) {
 		jpathe := filepath.Join(jpath, jobCodeDir(ed)) // ../ dirs go inside the job
 		spathe := filepath.Join(spath, jobCodeDir(ed))
 		sr.CopyFilesToJob(loce, jpathe, spathe, rws, ".go", ".json", ".tsv")
+		sr.copyEmbedsToJob(loce, jpathe, spathe)
 	}
 	// copy local files:
 	if isSlurm {
@@ -156,6 +187,14 @@ func (sr *Simmer) NewJob(jp SubmitParams) {
 			goalrun.Run("scp", f, "@1:"+f)
 		}
 	}
+	sr.copyEmbedsToJob(sr.StartDir, jpath, spath)
+	if isSlurm {
+		goalrun.Run("@1")
+		goalrun.Run("cd")
+		goalrun.Run("cd", spath)
+	}
+	goalrun.Run("@0")
+	goalrun.Run("cd", jpath)
 	for _, f := range sr.Project.ExtraFiles {
 		sfn := filepath.Join(sr.StartDir, f)
 		goalrun.Run("/bin/cp", sfn, f)
