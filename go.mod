@@ -3,8 +3,8 @@ module github.com/emer/simmer
 go 1.27.0
 
 require (
-	cogentcore.org/core v0.5.68
-	cogentcore.org/lab v0.2.32
+	cogentcore.org/core v0.5.69
+	cogentcore.org/lab v0.2.33
 	github.com/mitchellh/go-homedir v1.1.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/mod v0.41.0
@@ -34,7 +34,7 @@ require (
 	github.com/clipperhouse/displaywidth v0.11.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
 	github.com/cogentcore/glfw4/v3.4/glfw v0.1.0-pre.2.0.20261222183121-881fff7c87a7 // indirect
-	github.com/cogentcore/mvm v0.0.0-20261128220831-b69c3e55c816 // indirect
+	github.com/cogentcore/mvm v0.0.0-20261223123658-1b4fc96b6849 // indirect
 	github.com/cogentcore/readline v0.1.4-0.20261119092756-95afccb36c85 // indirect
 	github.com/cogentcore/star-tex v0.7.2-0.20260625151004-a16970c7d698 // indirect
 	github.com/cogentcore/typesetting v0.0.0-20261221124845-e2dff77898c1 // indirect
