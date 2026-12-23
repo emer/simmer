@@ -6,6 +6,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -349,7 +350,8 @@ func (sr *Simmer) kubeShell(args ...string) {
 // the project (where kubesh starts), and the last arg is the destination,
 // which can be a directory. For example, kubecp x.wts.gz : uploads
 // x.wts.gz to the jobs directory, and kubecp :ore00041/job.0.out .
-// downloads that file. It copies files only, not directories.
+// downloads that file. It copies files only, not directories. It shows the
+// progress, and goes on when the connection is lost (see [podCopy]).
 func (sr *Simmer) kubeCopy(args ...string) {
 	if st := sr.Project.Server.Server; st != Kube && st != Astera {
 		fmt.Println("kubecp: the server of the project is not Kube or Astera")
@@ -379,29 +381,40 @@ func (sr *Simmer) kubeCopy(args ...string) {
 			fmt.Println("kubecp:", a, "->", args[len(args)-1], ": one of the source and destination must be remote (start with :) and the other local")
 			return
 		}
-		var err error
 		if dstRemote {
-			if st, serr := os.Stat(src); serr != nil || st.IsDir() {
+			if st, err := os.Stat(src); err != nil || st.IsDir() {
 				fmt.Println("kubecp:", src, "is not a file")
 				continue
 			}
-			b := shq(path.Base(filepath.ToSlash(src)))
-			script := "d=" + shq(dst) + "; [ -d \"$d\" ] && d=\"$d\"/" + b + "; mkdir -p \"$(dirname \"$d\")\" && cat > \"$d\" && echo \"$d\""
-			err = sr.kubeExecFrom(script, src)
+		}
+		pod, err := sr.kubeHelper()
+		if err != nil {
+			fmt.Println("kubecp:", err)
+			return
+		}
+		ctx := goalrun.Ctx // done for Control+C
+		if ctx == nil || ctx.Err() != nil {
+			ctx = context.Background()
+		}
+		pc := newPodCopy(kubectlRunner(sr.kubeNamespace(), pod), path.Base(filepath.ToSlash(src)), copyTerminal())
+		d := dst
+		if dstRemote {
+			d, err = pc.upload(ctx, src, dst)
 		} else {
-			d := dst
 			if st, serr := os.Stat(d); serr == nil && st.IsDir() {
 				d = filepath.Join(d, path.Base(src))
 			}
-			if err = sr.kubeExecTo("cat "+shq(src), d); err != nil {
-				os.Remove(d)
-			} else {
-				fmt.Println(d)
-			}
+			err = pc.download(ctx, src, d)
 		}
-		if err != nil {
+		if ctx.Err() != nil {
+			fmt.Println("kubecp:", a, "stopped: the same kubecp goes on from there")
+			return
+		}
+		if sr.helperError(err) != nil {
 			fmt.Println("kubecp:", a, err)
+			continue
 		}
+		fmt.Printf("%s  (%s)\n", d, pc.summary())
 	}
 }
 
