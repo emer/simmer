@@ -15,11 +15,11 @@ The terminal at the bottom runs the interactive `goal` shell, in the app, with t
 
 # Projects
 
-Simmer works on one simulation project at a time, which you open from the `Open recent` menu, or the list of recent projects that it shows when it starts without one, or with `Open`. Each project opens in its own simmer app, so you can run the app once, and open the projects of different simulations. Running `simmer` in the directory of a project opens it.
+Simmer works on one simulation project at a time, which you open from `Open recent` in the `File` menu, or the list of recent projects that it shows when it starts without one, or with `Open` there. Each project opens in its own simmer app, so you can run the app once, and open the projects of different simulations. Running `simmer` in the directory of a project opens it.
 
-The settings of a project are in the `simmer.json` file in the directory of the simulation, which `Edit project` edits and saves. They include the `Server.SSH` user@host of the server, which is connected as `@1` in goal commands, and connected again after the network is lost.
+The settings of a project are in the `simmer.json` file in the directory of the simulation, which `Edit project` in the `File` menu edits and saves. They include the `Server.SSH` user@host of the server, which is connected as `@1` in goal commands, and connected again after the network is lost.
 
-`New project` makes a new project for the simulation in a given directory: the local data goes into paths like this:
+`New project` in the `File` menu makes a new project for the simulation in a given directory: the local data goes into paths like this:
 
 `~/simdata/simname/user` with a `jobs` subdirectory
 

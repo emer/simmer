@@ -8,6 +8,7 @@ package main
 
 import (
 	_ "embed"
+	"html"
 	"image"
 	"maps"
 	"os"
@@ -23,6 +24,8 @@ import (
 	"cogentcore.org/core/icons"
 	"cogentcore.org/core/mvmcore"
 	"cogentcore.org/core/styles"
+	"cogentcore.org/core/styles/units"
+	"cogentcore.org/core/text/rich"
 	"cogentcore.org/core/tree"
 	"cogentcore.org/lab/goal"
 	"cogentcore.org/lab/goal/interpreter"
@@ -245,29 +248,51 @@ func (sr *Simmer) AsyncMessageSnackbar(message string) {
 	sr.AsyncUnlock()
 }
 
-func (sr *Simmer) MakeToolbar(p *tree.Plan) {
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(sr.UpdateFiles).SetText("").SetIcon(icons.Refresh)
-	})
-	tree.Add(p, func(w *core.Button) {
-		w.SetText("Open recent").SetIcon(icons.History).SetMenu(func(m *core.Scene, pos image.Point) {
-			for _, rp := range RecentProjects {
-				core.NewButton(m).SetText(filepath.Dir(rp)).OnClick(func(e events.Event) {
-					sr.OpenProject(core.Filename(rp))
-				})
-			}
-			core.NewSeparator(m)
-			core.NewButton(m).SetText("Clear recent projects").OnClick(func(e events.Event) {
-				RecentProjects = nil
-				saveRecentProjects()
+// fileMenu makes the File menu, with the actions on projects.
+func (sr *Simmer) fileMenu(m *core.Scene, pos image.Point) {
+	core.NewButton(m).SetText("Open recent").SetIcon(icons.History).SetMenu(func(m *core.Scene, pos image.Point) {
+		for _, rp := range RecentProjects {
+			core.NewButton(m).SetText(filepath.Dir(rp)).OnClick(func(e events.Event) {
+				sr.OpenProject(core.Filename(rp))
 			})
+		}
+		core.NewSeparator(m)
+		core.NewButton(m).SetText("Clear recent projects").OnClick(func(e events.Event) {
+			RecentProjects = nil
+			saveRecentProjects()
 		})
 	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(sr.OpenProject).SetText("Open").SetIcon(icons.Open)
+	core.NewFuncButton(m).SetFunc(sr.OpenProject).SetText("Open").SetIcon(icons.Open)
+	core.NewFuncButton(m).SetFunc(sr.NewProject).SetText("New project").SetIcon(icons.Add)
+	core.NewSeparator(m)
+	core.NewFuncButton(m).SetFunc(sr.EditProject).SetIcon(icons.Edit)
+}
+
+// MakeToolbar makes the toolbar, which starts with the name of the project
+// and the File menu.
+func (sr *Simmer) MakeToolbar(p *tree.Plan) {
+	tree.AddAt(p, "project-name", func(w *core.Text) {
+		w.SetType(core.TextTitleMedium)
+		w.Styler(func(s *styles.Style) {
+			s.SetTextWrap(false)
+			s.Font.Weight = rich.Bold
+			s.Text.Ellipsis = true
+			s.Max.X.Em(16) // leaves room for the buttons
+			s.Margin.SetRight(units.Dp(8))
+			if !sr.isOpen() {
+				s.Display = styles.DisplayNone
+			}
+		})
+		w.Updater(func() {
+			w.SetText(html.EscapeString(sr.Project.Name))
+			w.SetTooltip(sr.StartDir)
+		})
+	})
+	tree.AddAt(p, "file-menu", func(w *core.Button) {
+		w.SetText("File").SetMenu(sr.fileMenu)
 	})
 	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(sr.NewProject).SetText("New project").SetIcon(icons.Add)
+		w.SetFunc(sr.UpdateFiles).SetText("").SetIcon(icons.Refresh)
 	})
 	tree.Add(p, func(w *core.Separator) {})
 	tree.Add(p, func(w *core.FuncButton) {
@@ -329,9 +354,6 @@ func (sr *Simmer) MakeToolbar(p *tree.Plan) {
 	})
 	tree.Add(p, func(w *core.FuncButton) {
 		w.SetFunc(sr.Recover).SetIcon(icons.Archive)
-	})
-	tree.Add(p, func(w *core.FuncButton) {
-		w.SetFunc(sr.EditProject).SetIcon(icons.Edit)
 	})
 	tree.Add(p, func(w *core.Button) {
 		w.SetText("README").SetIcon(icons.FileMarkdown).
