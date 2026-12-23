@@ -119,4 +119,14 @@ func TestKubeCopyLive(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, data, string(b))
 	}
+
+	// directories
+	tdir := makeTestDir(t, dir)
+	sr.kubeCopy(tdir, ":cptest")
+	sr.kubeCopy(tdir, ":cptest") // adds to it
+	sr.kubeCopy(":cptest/it's a dir", down)
+	assertDirCopied(t, tdir, filepath.Join(down, "it's a dir"))
+	out, err = sr.kubeExec("cd " + shq(r) + " && ls -A")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"it's a dir", "sub", "x.bin"}, strings.Split(strings.TrimSpace(out), "\n"))
 }

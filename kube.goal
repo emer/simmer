@@ -350,15 +350,16 @@ func (sr *Simmer) kubeShell(args ...string) {
 // the project (where kubesh starts), and the last arg is the destination,
 // which can be a directory. For example, kubecp x.wts.gz : uploads
 // x.wts.gz to the jobs directory, and kubecp :ore00041/job.0.out .
-// downloads that file. It copies files only, not directories. It shows the
-// progress, and goes on when the connection is lost (see [podCopy]).
+// downloads that file. A directory is copied with everything in it, into
+// the destination if that is a directory that is there, as with cp -r. It
+// shows the progress, and goes on when the connection is lost (see [podCopy]).
 func (sr *Simmer) kubeCopy(args ...string) {
 	if st := sr.Project.Server.Server; st != Kube && st != Astera {
 		fmt.Println("kubecp: the server of the project is not Kube or Astera")
 		return
 	}
 	if len(args) < 2 {
-		fmt.Println("usage: kubecp <file>... :<dest> (upload), or kubecp :<file>... <dest> (download); remote paths are relative to the jobs directory")
+		fmt.Println("usage: kubecp <file or dir>... :<dest> (upload), or kubecp :<file or dir>... <dest> (download); remote paths are relative to the jobs directory")
 		return
 	}
 	jobs := path.Dir(sr.KubeJobPath("_"))
@@ -381,11 +382,14 @@ func (sr *Simmer) kubeCopy(args ...string) {
 			fmt.Println("kubecp:", a, "->", args[len(args)-1], ": one of the source and destination must be remote (start with :) and the other local")
 			return
 		}
+		isDir := false
 		if dstRemote {
-			if st, err := os.Stat(src); err != nil || st.IsDir() {
-				fmt.Println("kubecp:", src, "is not a file")
+			st, err := os.Stat(src)
+			if err != nil {
+				fmt.Println("kubecp:", err)
 				continue
 			}
+			isDir = st.IsDir()
 		}
 		pod, err := sr.kubeHelper()
 		if err != nil {
@@ -398,9 +402,18 @@ func (sr *Simmer) kubeCopy(args ...string) {
 		}
 		pc := newPodCopy(kubectlRunner(sr.kubeNamespace(), pod), path.Base(filepath.ToSlash(src)), copyTerminal())
 		d := dst
-		if dstRemote {
+		if srcRemote {
+			isDir, err = pc.isDir(ctx, src)
+		}
+		switch {
+		case err != nil:
+		case isDir && dstRemote:
+			d, err = pc.uploadDir(ctx, src, dst)
+		case isDir:
+			d, err = pc.downloadDir(ctx, src, dst)
+		case dstRemote:
 			d, err = pc.upload(ctx, src, dst)
-		} else {
+		default:
 			if st, serr := os.Stat(d); serr == nil && st.IsDir() {
 				d = filepath.Join(d, path.Base(src))
 			}
