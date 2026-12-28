@@ -186,9 +186,7 @@ var _ = types.AddFunc(&types.Func{Name: "main.queueNodesTable", Doc: "queueNodes
 
 var _ = types.AddFunc(&types.Func{Name: "main.queueJobsTable", Doc: "queueJobsTable returns a table of the workers of the Queue Entries in\nthe given pods (of the namespace of the jobs), with the node of each,\nfor those that did not end, or \"\" if there are none.", Args: []string{"podsJSON"}, Returns: []string{"string", "error"}})
 
-var _ = types.AddFunc(&types.Func{Name: "main.runQuiet", Doc: "runQuiet runs the given command in the given directory, with no input,\nshowing its output only if there is an error, and otherwise only the\nwarnings that are not in [knownWarnings]. It returns its stdout, and\nall of its output.", Args: []string{"dir", "show", "name", "args"}, Returns: []string{"stdout", "all", "err"}})
-
-var _ = types.AddFunc(&types.Func{Name: "main.isNewWarning", Doc: "isNewWarning returns whether the given line of output is a warning or\nerror that is not in [knownWarnings].", Args: []string{"ln"}, Returns: []string{"bool"}})
+var _ = types.AddFunc(&types.Func{Name: "main.runQuiet", Doc: "runQuiet runs the given command in the given directory, with no input,\nshowing its output only if there is an error. It returns its stdout,\nand all of its output.", Args: []string{"dir", "show", "name", "args"}, Returns: []string{"stdout", "all", "err"}})
 
 var _ = types.AddFunc(&types.Func{Name: "main.clearErrors", Doc: "clearErrors clears the errors of the goal commands, which are logged\nwhen they happen. After a command fails, goal runs no more commands\nuntil they are cleared, as in a script, but the operations of simmer,\nand those on each job, are independent: a command that fails, as when\nthe network to the server is lost, must not stop the operations after\nit, such as when the network comes back."})
 
