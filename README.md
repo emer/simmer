@@ -80,12 +80,33 @@ For both:
 
 * `Status` and `Fetch` (and the upload of `Kube`) use the shared volume through a small helper pod, `simmer-<user>-<pvc>`, which mounts it (alpine, `sleep infinity`), with `kubectl exec`. Simmer creates it when it is not running. Delete it with `kubectl delete pod -n <namespace> simmer-<user>-<pvc>` when it is not needed.
 
-* `kubesh` in the terminal (goal) opens a shell in the helper pod, in the jobs directory of the project on the shared volume, to look at the files of the jobs there: `cd ore00041; tail job.0.out`. With args, it runs them there as a command instead: `kubesh du -sh *`. It sets the kubeconfig and namespace of the project, and makes the helper pod if it is not running. Without simmer, the same is: `KUBECONFIG=~/.kube/astera-sh-oidc.yaml kubectl -n <namespace> exec -it simmer-<user>-<pvc> -- sh` (the files are in `/mnt/<pvc>/simserver/<sim>/<user>/jobs`). `actl mount <pvc> <dir>` mounts the shared volume on your computer instead (with sshfs), to browse it there.
+* `kubesh` in the terminal (goal) opens a shell in the helper pod, in the jobs directory of the project on the shared volume, to look at the files of the jobs there: `cd ore00041; tail job.0.out`. With args, it runs them there as a command instead: `kubesh du -sh *`. It sets the kubeconfig and namespace of the project, and makes the helper pod if it is not running. See [Home directory and programs in kubesh](#home-directory-and-programs-in-kubesh) for its `HOME`, and how to install programs for it. Without simmer, the same is: `KUBECONFIG=~/.kube/astera-sh-oidc.yaml kubectl -n <namespace> exec -it simmer-<user>-<pvc> -- sh` (the files are in `/mnt/<pvc>/simserver/<sim>/<user>/jobs`). `actl mount <pvc> <dir>` mounts the shared volume on your computer instead (with sshfs), to browse it there.
 * `kubecp` in the terminal copies files between your computer and the shared volume, as `scp` does: remote paths start with `:` and are relative to the jobs directory of the project (where `kubesh` starts), and the last arg is the destination. `kubecp lip_pretrained.wts.gz :` uploads a file to the jobs directory, where a job finds it as `../lip_pretrained.wts.gz` (the jobs run in their own directory there, as on slurm); `kubecp :ore00041/job.0.out .` downloads a file. A directory is copied with everything in it (as one compressed archive, so many small files are fast too), as `cp -r` does: `kubecp mydir :` makes or adds to `mydir` in the jobs directory, and `kubecp :ore00041 .` downloads a whole job. Files with the same names are replaced, and no others are deleted. Local paths can have wildcards (`kubecp *.gz :`), but not remote ones. It shows its progress, and when the connection is lost, which is common for large files, it goes on from where it stopped on a new one, and compares the checksums at the end. Until then, the data is in a `.part` file next to the destination: if a copy is stopped, the same `kubecp` goes on from there.
 
 * `Cancel` deletes the Job (`kubectl delete job`) or Entry (`actl queue delete`); `Delete` and `Archive` also delete the results on the shared volume. `Queue` shows the Jobs and pods of the user (`kubectl get`), or, for Astera, `actl queue list` with the node of each running worker, `actl queue pools`, the KAI queue load, and the nodes of the Queue in the pool (those with its `kai.scheduler/node-pool` label: the nodes of the workspace pods are not in the Queue), with their free GPUs, CPUs and memory, and the GPUs that each namespace uses on them.
 
 * The [docker](docker) directory has the Dockerfile of the image, with Go and Vulkan, and how to build it in the cluster and give the pods access to it (`K8s.ServiceAccount`).
+
+### Home directory and programs in kubesh
+
+The helper pod runs Alpine Linux as user 65534 (nobody), which has no user name or home directory, and anything written outside of the shared volume is lost when the pod restarts. So `kubesh` sets `HOME` to a directory on the shared volume, makes its `bin` directory if needed, and puts that first on the `PATH`. It still starts in the jobs directory of the project.
+
+`K8s.Home` in the project settings is this directory. By default (empty) it is the shared volume itself, `/mnt/<pvc>`, so that programs are in `/mnt/<pvc>/bin`, next to `simserver`, which only has the files of simmer. If other people share the volume, set it to a directory of your own: a relative path, e.g., `home/me`, is relative to `/mnt/<pvc>`. The jobs do not use it.
+
+The pod has no Go, so build programs on your computer, for its system: Linux on amd64 (`kubesh uname -m` shows `x86_64`), without cgo, because Alpine does not have the standard C library (glibc) that cgo programs link to. For example, for [ttail](https://github.com/cogentcore/lab/tree/main/cmd/ttail), which shows `.tsv` files and follows them as they grow, in the `lab` directory:
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /tmp/ttail ./cmd/ttail
+```
+
+Then copy it from the terminal in simmer, and make it executable, which `kubecp` does not do:
+
+```sh
+kubecp /tmp/ttail :/mnt/<pvc>/bin/ttail
+kubesh chmod 755 /mnt/<pvc>/bin/ttail
+```
+
+After that, `kubesh` finds it by name: `ttail ore00041/*_epoch.tsv`.
 
 # Workflow
 

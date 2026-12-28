@@ -64,6 +64,16 @@ func (sr *Simmer) kubeMount() string {
 	return path.Join("/mnt", sr.kubePVC())
 }
 
+// kubeHome returns the absolute path of the home directory of the user in
+// the pods, on the shared volume (see [KubeParams.Home]).
+func (sr *Simmer) kubeHome() string {
+	h := sr.Project.Server.K8s.Home
+	if path.IsAbs(h) {
+		return path.Clean(h)
+	}
+	return path.Join(sr.kubeMount(), h)
+}
+
 // KubeJobPath returns the absolute path of the results directory of the
 // given job, on the shared volume, in the pods.
 func (sr *Simmer) KubeJobPath(jid string) string {
@@ -322,6 +332,7 @@ func (sr *Simmer) kubeExecFrom(script, file string) error {
 // kubeShell is the kubesh command of the terminal: it runs an interactive
 // shell (sh) in the helper pod, in the jobs directory of the project on
 // the shared volume, or, with args, runs them there as a sh command.
+// The HOME there is [Simmer.kubeHome].
 func (sr *Simmer) kubeShell(args ...string) {
 	if st := sr.Project.Server.Server; st != Kube && st != Astera {
 		fmt.Println("kubesh: the server of the project is not Kube or Astera")
@@ -334,7 +345,7 @@ func (sr *Simmer) kubeShell(args ...string) {
 		return
 	}
 	ns := sr.kubeNamespace()
-	cd := "cd " + shq(path.Dir(sr.KubeJobPath("_"))) + " 2>/dev/null; "
+	cd := sr.kubeShellStart()
 	if len(args) > 0 {
 		cmd := cd + strings.Join(args, " ")
 		kubectl -n {ns} exec {pod} -- sh -c {cmd} < /dev/null
@@ -342,6 +353,13 @@ func (sr *Simmer) kubeShell(args ...string) {
 	}
 	sh := cd + "exec sh"
 	kubectl -n {ns} exec -it {pod} -- sh -c {sh}
+}
+
+// kubeShellStart returns the sh commands that kubesh starts with: they set
+// HOME to [Simmer.kubeHome] (making it if needed), add its bin directory to
+// the PATH, and go to the jobs directory of the project.
+func (sr *Simmer) kubeShellStart() string {
+	return "export HOME=" + shq(sr.kubeHome()) + "; mkdir -p \"$HOME/bin\"; export PATH=\"$HOME/bin:$PATH\"; cd " + shq(path.Dir(sr.KubeJobPath("_"))) + " 2>/dev/null; "
 }
 
 // kubeCopy is the kubecp command of the terminal: it copies files between

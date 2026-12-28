@@ -83,6 +83,13 @@ type KubeParams struct {
 	// Defaults to Namespace-shared.
 	SharedPVC string
 
+	// Home is your home directory on the shared volume, which kubesh uses
+	// as HOME, with its bin directory on the PATH, as the pods have no home
+	// directory of their own. If it is not an absolute path, it is relative
+	// to /mnt/SharedPVC, which is the default: set it if other users share
+	// the volume, e.g., home/me.
+	Home string `width:"60"`
+
 	// Pool is the actl Queue compute pool, if not the default one
 	// (actl queue pools lists them), for Astera.
 	Pool string

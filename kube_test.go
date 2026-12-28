@@ -48,6 +48,29 @@ func TestKubeNames(t *testing.T) {
 	assert.Equal(t, "/home/dev/workspace", sr.kubeSourceDir("ore00012"))
 }
 
+func TestKubeHome(t *testing.T) {
+	sr := kubeTestSimmer()
+	assert.Equal(t, "/mnt/obelisk-shared", sr.kubeHome())
+	sr.Project.Server.K8s.Home = "people/me/"
+	assert.Equal(t, "/mnt/obelisk-shared/people/me", sr.kubeHome())
+	sr.Project.Server.K8s.Home = "/mnt/other/me"
+	assert.Equal(t, "/mnt/other/me", sr.kubeHome())
+}
+
+// TestKubeShellStart runs the start of kubesh in the local sh, where the
+// jobs directory does not exist: HOME and PATH must be set anyway.
+func TestKubeShellStart(t *testing.T) {
+	sr := kubeTestSimmer()
+	home := filepath.Join(t.TempDir(), "my home")
+	sr.Project.Server.K8s.Home = home
+	start := sr.kubeShellStart()
+	assert.Contains(t, start, "cd '/mnt/obelisk-shared/simserver/mysim/Oreilly/jobs'")
+	out, err := exec.Command("sh", "-c", start+`echo "$HOME"; echo "$PATH"`).CombinedOutput()
+	require.NoError(t, err)
+	assert.Equal(t, home+"\n"+home+"/bin:"+os.Getenv("PATH")+"\n", string(out))
+	assert.DirExists(t, filepath.Join(home, "bin"))
+}
+
 func TestKubeJobYAML(t *testing.T) {
 	sr := kubeTestSimmer()
 	k := &sr.Project.Server.K8s
