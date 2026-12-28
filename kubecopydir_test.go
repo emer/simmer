@@ -143,3 +143,40 @@ func TestPodCopyIsDir(t *testing.T) {
 	_, err = pc.isDir(t.Context(), filepath.Join(dir, "none"))
 	assert.ErrorContains(t, err, "is not there")
 }
+
+// TestPodCopyDownloadJob tests that the matching files of a job are
+// fetched, over a connection that drops, replacing earlier versions.
+func TestPodCopyDownloadJob(t *testing.T) {
+	root, dir := filepath.Join(t.TempDir(), "it's jobs"), t.TempDir()
+	jdir := filepath.Join(root, "ore00001")
+	require.NoError(t, os.MkdirAll(jdir, 0755))
+	want := randomFile(t, filepath.Join(jdir, "a.tsv"), 3*copyBlock+123)
+	require.NoError(t, os.WriteFile(filepath.Join(jdir, "job.0.out"), []byte("out\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(jdir, "x.wts"), []byte("no"), 0644))
+	local := filepath.Join(dir, "ore00001")
+	require.NoError(t, os.MkdirAll(local, 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(local, "a.tsv"), []byte("old"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(local, "job.status"), []byte("Finalized"), 0644))
+	globs := []string{"*.tsv", "job.label", "job.*.out"}
+
+	drops := 0
+	pc := testPodCopy(t, droppingRunner(3*copyBlock/2, false, &drops))
+	require.NoError(t, pc.downloadJob(t.Context(), root, "ore00001", globs, dir))
+	assert.Greater(t, drops, 2)
+	assertCopied(t, want, filepath.Join(local, "a.tsv"))
+	assertCopied(t, []byte("out\n"), filepath.Join(local, "job.0.out"))
+	assertCopied(t, []byte("Finalized"), filepath.Join(local, "job.status"))
+	assert.NoFileExists(t, filepath.Join(local, "x.wts"))
+	left, _ := filepath.Glob(filepath.Join(root, ".*fetch*"))
+	assert.Empty(t, left)
+
+	// no matching files
+	require.NoError(t, testPodCopy(t, localRunner).downloadJob(t.Context(), root, "ore00001", []string{"*.none"}, dir))
+
+	// no such job, and a connection that never works
+	pc = testPodCopy(t, localRunner)
+	assert.Error(t, pc.downloadJob(t.Context(), root, "ore00009", globs, dir))
+	pc = testPodCopy(t, droppingRunner(0, false, &drops))
+	assert.ErrorIs(t, pc.downloadJob(t.Context(), root, "ore00001", globs, dir), errDropped)
+	assertCopied(t, want, filepath.Join(local, "a.tsv"))
+}

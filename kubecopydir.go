@@ -16,6 +16,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -139,6 +140,37 @@ if [ ! -f "$a" ] || [ -n "$(find "$s" -newer "$a" | head -n 1)" ]; then tar -czv
 	err = os.Remove(arc)
 	_, rerr := pc.output(ctx, "rm -f "+shq(rarc)+" "+shq(rarc)+".*")
 	return dst, errors.Join(err, rerr)
+}
+
+// downloadJob copies the files of the job jid that match the given globs,
+// in its directory in root in the pod, to dir/jid, as one archive. The
+// globs are not quoted. It is not an error if there are no such files.
+func (pc *podCopy) downloadJob(ctx context.Context, root, jid string, globs []string, dir string) error {
+	rarc := path.Join(root, "."+jid+".fetch.tar.gz")
+	// a snapshot of the files, as those of a running job are growing
+	out, err := pc.output(ctx, fmt.Sprintf(`cd %s; a=%s; set --
+for f in %s; do if [ -f "$f" ]; then set -- "$@" "$f"; fi; done
+if [ $# -gt 0 ]; then tar -czvf "$a.$$" "$@"; mv -f "$a.$$" "$a"; else echo nofiles; fi`, shq(path.Join(root, jid)), shq(rarc), strings.Join(globs, " ")))
+	if err != nil {
+		return err
+	}
+	if out == "nofiles" {
+		return nil
+	}
+	tmp, err := os.MkdirTemp("", "simmer-fetch-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	arc := filepath.Join(tmp, "files.tar.gz")
+	if err := pc.download(ctx, rarc, arc); err != nil {
+		return err
+	}
+	if err := unpackDir(ctx, arc, filepath.Join(dir, jid)); err != nil {
+		return err
+	}
+	_, err = pc.output(ctx, "rm -f "+shq(rarc)+" "+shq(rarc)+".*")
+	return err
 }
 
 // showState shows the given state of the copy of a directory.

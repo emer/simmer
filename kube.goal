@@ -760,19 +760,8 @@ const kubeOutputFiles = "job.build job.*.out"
 // given job from the shared volume, through the helper pod, with the
 // output of the build and the runs (job.build and job.<run>.out).
 func (sr *Simmer) FetchJobKube(jid string, force bool) {
-	sr.kubeStart()
-	jpath := sr.JobPath(jid)
-	sstat := goalib.ReadFile(filepath.Join(jpath, "job.status"))
-	if !force && sstat == "Fetched" {
-		return
-	}
-	if err := sr.kubeFetch(jid, sr.Project.FetchFiles+" "+kubeOutputFiles); err != nil {
+	if err := sr.kubeFetchJobs([]string{jid}, force); err != nil {
 		core.ErrorSnackbar(sr, err)
-		return
-	}
-	if sstat == "Finalized" {
-		goalib.WriteFile(filepath.Join(jpath, "job.status"), "Fetched")
-		goalib.ReplaceInFile(filepath.Join(jpath, "dbmeta.toml"), "\"Finalized\"", "\"Fetched\"")
 	}
 }
 

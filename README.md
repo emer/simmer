@@ -116,7 +116,7 @@ After that, `kubesh` finds it by name: `ttail ore00041/*_epoch.tsv`.
 
 * `Status` gets status of any running jobs.  Anything done running gets status of `Finalized` and is no longer updated by Status.  All job metadata is downloaded from host, _but not the Results_ output data, which is `Fetch`ed separately because it may be large and often needs to be consolidated in a particular way, because multiple runs of a job are executed in parallel.
 
-* `Fetch` gets result `.tsv` files from server. It can be run on running or Finalized jobs.  When run on Finalized, then the status is set to `Fetched` and it is automatically skipped in any future Fetch actions.
+* `Fetch` gets result `.tsv` files from server. On `Kube` and `Astera`, each job is downloaded on its own, going on from where it stopped if the connection drops, so an error for one job does not affect the others. It can be run on running or Finalized jobs.  When run on Finalized, then the status is set to `Fetched` and it is automatically skipped in any future Fetch actions.
 
 * `Results` grabs specific result data files into a `Results` tab, from which further examination and plotting occurs. This step is necessary because there are typically multiple different types of results files, so you need to select which type you want view.
 

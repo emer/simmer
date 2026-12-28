@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"cogentcore.org/core/base/errors"
 	"cogentcore.org/lab/goal/goalib"
@@ -19,9 +21,11 @@ import (
 )
 
 // The Kube and Astera servers are reached through kubectl and actl, which
-// take one to two seconds per call, so the status and fetch of many jobs
-// is done in batches: one listing of the server jobs, and one exec in the
-// helper pod for the files of all the jobs, instead of several calls per job.
+// take one to two seconds per call, so the status of many jobs is done in
+// a batch: one listing of the server jobs, and one exec in the helper pod
+// for the status files of all the jobs, instead of several calls per job.
+// The results can be large, and the connections can drop, so each job is
+// fetched on its own, going on from where it stopped ([podCopy]).
 
 // kubeStatusFiles are the globs of the files of a job that its status is
 // computed from, and copied (except the per-run .start and .exit files),
@@ -153,7 +157,7 @@ func runsStatus(files []string, exits map[string]string, nruns int) string {
 // kubeStatusJobs updates the status of the given Kube or Astera jobs, as
 // [Simmer.JobStatus] does for each, with one listing of the server jobs
 // and one exec in the helper pod for the files of all of them. Jobs that
-// are done are fetched, also in one exec ([Simmer.kubeFetchJobs]).
+// are done are fetched ([Simmer.kubeFetchJobs]).
 func (sr *Simmer) kubeStatusJobs(jids []string) error {
 	sr.kubeStart()
 	var todo []string
@@ -219,9 +223,9 @@ func (sr *Simmer) kubeStatusJobs(jids []string) error {
 }
 
 // kubeFetchJobs downloads the results files ([Project.FetchFiles]) of the
-// given Kube or Astera jobs, with the outputs of their builds and runs, in
-// one exec in the helper pod, as [Simmer.FetchJobKube] does for each.
-// Already Fetched jobs are skipped unless force is true.
+// given Kube or Astera jobs, with the outputs of their builds and runs.
+// Already Fetched jobs are skipped unless force is true. An error for one
+// job does not affect the others.
 func (sr *Simmer) kubeFetchJobs(jids []string, force bool) error {
 	sr.kubeStart()
 	var todo []string
@@ -235,15 +239,49 @@ func (sr *Simmer) kubeFetchJobs(jids []string, force bool) error {
 		return nil
 	}
 	globs := strings.Fields(sr.Project.FetchFiles + " " + kubeOutputFiles)
-	if err := sr.kubeFetchFiles(todo, globs, filepath.Join(sr.DataRoot, "jobs")); err != nil {
-		return err
-	}
-	for _, jid := range todo {
+	got, err := sr.kubeDownloadJobs(todo, globs, filepath.Join(sr.DataRoot, "jobs"))
+	for _, jid := range got {
 		jpath := sr.JobPath(jid)
 		if goalib.ReadFile(filepath.Join(jpath, "job.status")) == "Finalized" {
 			goalib.WriteFile(filepath.Join(jpath, "job.status"), "Fetched")
 			goalib.ReplaceInFile(filepath.Join(jpath, "dbmeta.toml"), "\"Finalized\"", "\"Fetched\"")
 		}
 	}
-	return nil
+	return err
+}
+
+// kubeDownloadJobs downloads the files of the given jobs that match the
+// given globs into dir, as dir/jid/file, with [podCopy.downloadJob] for
+// each job, a few at a time. It returns the jobs that were downloaded,
+// and the errors of the others.
+func (sr *Simmer) kubeDownloadJobs(jids, globs []string, dir string) ([]string, error) {
+	pod, err := sr.kubeHelper()
+	if err != nil {
+		return nil, err
+	}
+	run := kubectlRunner(sr.kubeNamespace(), pod)
+	root := sr.kubeJobsRoot()
+	errs := make([]error, len(jids))
+	sem := make(chan struct{}, 3)
+	var wg sync.WaitGroup
+	for i, jid := range jids {
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			pc := newPodCopy(run, jid, nil)
+			if err := pc.downloadJob(context.Background(), root, jid, globs, dir); err != nil {
+				errs[i] = fmt.Errorf("fetch of %s: %w", jid, err)
+				return
+			}
+			fmt.Printf("fetched %s: %s\n", jid, pc.summary())
+		})
+	}
+	wg.Wait()
+	var got []string
+	for i, jid := range jids {
+		if errs[i] == nil {
+			got = append(got, jid)
+		}
+	}
+	return got, sr.helperError(errors.Join(errs...))
 }
