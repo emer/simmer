@@ -475,6 +475,7 @@ func (sr *Simmer) DeleteJobs(jobs []string) {
 	}
 	goalrun.Run("@0")
 	dpath := filepath.Join(sr.DataRoot, "jobs")
+	goalrun.Run("cd", dpath)
 	if st := sr.Project.Server.Server; st == Kube || st == Astera {
 		if err := sr.deleteJobsKube(jobs); err != nil {
 			core.ErrorSnackbar(sr, err)
@@ -531,6 +532,7 @@ func (sr *Simmer) ArchiveJobs(jobs []string) {
 	}
 	goalrun.Run("@0")
 	dpath := filepath.Join(sr.DataRoot, "jobs")
+	goalrun.Run("cd", dpath)
 	apath := filepath.Join(sr.DataRoot, "archive", "jobs")
 	goalrun.Run("mkdir", "-p", apath)
 	if st := sr.Project.Server.Server; st == Kube || st == Astera {

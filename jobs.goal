@@ -473,6 +473,7 @@ func (sr *Simmer) DeleteJobs(jobs []string) {
 	}
 	@0
 	dpath := filepath.Join(sr.DataRoot, "jobs")
+	cd {dpath} // not in the directory of a job that goes away
 	if st := sr.Project.Server.Server; st == Kube || st == Astera {
 		if err := sr.deleteJobsKube(jobs); err != nil {
 			core.ErrorSnackbar(sr, err)
@@ -529,6 +530,7 @@ func (sr *Simmer) ArchiveJobs(jobs []string) {
 	}
 	@0
 	dpath := filepath.Join(sr.DataRoot, "jobs")
+	cd {dpath} // not in the directory of a job that goes away
 	apath := filepath.Join(sr.DataRoot, "archive", "jobs")
 	mkdir -p {apath}
 	if st := sr.Project.Server.Server; st == Kube || st == Astera {

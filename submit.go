@@ -116,45 +116,24 @@ func (sr *Simmer) copyEmbedsToJob(localSrc, localJob, hostJob string) {
 	}
 }
 
-// NewJob runs a new job with given parameters.
-// This is run as a separate goroutine!
-func (sr *Simmer) NewJob(jp SubmitParams) {
-	clearErrors()
-	errors.Log(sr.connectServer())
-	defer sr.restoreServerDir()()
-	message := jp.Message
-	args := jp.Args
-	label := jp.Label
-	goalrun.Run("@0")
-
-	os.Chdir(sr.DataRoot)
-	jid := sr.NextJobID()
+// copyJobFiles copies the files of the project to the job directory of the
+// given job, and to the server for Slurm, with the import path rewrites
+// applied to the code. It returns the errors of the copying, with any of
+// which the job must not be submitted, as it would not have all its files.
+func (sr *Simmer) copyJobFiles(jid string, rws []importRewrite) error {
 	spath := sr.ServerJobPath(jid)
 	jpath := sr.JobPath(jid)
-	sr.AsyncMessageSnackbar("Submitting Job: " + jid)
-
 	isSlurm := sr.Project.Server.Server == Slurm
-
-	gomodDir := sr.FindGoMod(sr.StartDir)
-	subDir := strings.TrimPrefix(sr.StartDir, gomodDir)
-	projPath := path.Join("emer", subDir)
-	origBase := sr.Project.Package
-	if origBase == "" {
-		origBase = modulePath(gomodDir)
+	var errs []error
+	// addErrors keeps the errors so far, which stop the goal commands until
+	// they are cleared, as the functions called here do.
+	addErrors := func() {
+		errs = append(errs, goalrun.Errors...)
+		clearErrors()
 	}
-	rws := importRewrites(origBase, gomodDir, sr.StartDir, projPath, sr.Project.CodeDirs)
-	// fmt.Println("gmd:", gomodDir, "sd:", subDir, "pp:", projPath, "rws:", rws)
-
-	// fmt.Println(jpath)
-	os.MkdirAll(jpath, 0750)
-	os.Chdir(jpath)
-	goalib.WriteFile("job.message", message)
-	goalib.WriteFile("job.args", args)
-	goalib.WriteFile("job.label", label)
-	goalib.WriteFile("job.nruns", strconv.Itoa(max(sr.Project.Job.NRuns, 1)))
-	goalib.WriteFile("job.version", sr.Project.Version)
-	goalib.WriteFile("job.submit", time.Now().Format(sr.Project.TimeFormat))
-	goalib.WriteFile("job.status", "Submitted")
+	clearErrors()
+	goalrun.Run("@0")
+	goalrun.Run("cd", jpath)
 
 	// need to do sub-code first and update paths in copied files
 	cdirs := sr.Project.CodeDirs
@@ -167,7 +146,9 @@ func (sr *Simmer) NewJob(jp SubmitParams) {
 		jpathe := filepath.Join(jpath, jobCodeDir(ed)) // ../ dirs go inside the job
 		spathe := filepath.Join(spath, jobCodeDir(ed))
 		sr.CopyFilesToJob(loce, jpathe, spathe, rws, ".go", ".json", ".tsv")
+		addErrors()
 		sr.copyEmbedsToJob(loce, jpathe, spathe)
+		addErrors()
 	}
 	// copy local files:
 	if isSlurm {
@@ -187,7 +168,9 @@ func (sr *Simmer) NewJob(jp SubmitParams) {
 			goalrun.Run("scp", f, "@1:"+f)
 		}
 	}
+	addErrors()
 	sr.copyEmbedsToJob(sr.StartDir, jpath, spath)
+	addErrors()
 	if isSlurm {
 		goalrun.Run("@1")
 		goalrun.Run("cd")
@@ -206,6 +189,7 @@ func (sr *Simmer) NewJob(jp SubmitParams) {
 		jpathe := filepath.Join(jpath, ed)
 		spathe := filepath.Join(spath, ed)
 		loce := filepath.Join(sr.StartDir, ed)
+		addErrors()
 		sr.CopyFilesToJob(loce, jpathe, spathe, nil)
 	}
 	if isSlurm {
@@ -215,6 +199,57 @@ func (sr *Simmer) NewJob(jp SubmitParams) {
 	}
 	goalrun.Run("@0")
 	goalrun.Run("cd", jpath)
+	addErrors()
+	return errors.Join(errs...)
+}
+
+// NewJob runs a new job with given parameters.
+// This is run as a separate goroutine!
+func (sr *Simmer) NewJob(jp SubmitParams) {
+	clearErrors()
+	errors.Log(sr.connectServer())
+	defer sr.restoreServerDir()()
+	message := jp.Message
+	args := jp.Args
+	label := jp.Label
+	goalrun.Run("@0")
+
+	goalrun.Run("cd", sr.DataRoot)
+	jid := sr.NextJobID()
+	jpath := sr.JobPath(jid)
+	sr.AsyncMessageSnackbar("Submitting Job: " + jid)
+
+	isSlurm := sr.Project.Server.Server == Slurm
+
+	gomodDir := sr.FindGoMod(sr.StartDir)
+	subDir := strings.TrimPrefix(sr.StartDir, gomodDir)
+	projPath := path.Join("emer", subDir)
+	origBase := sr.Project.Package
+	if origBase == "" {
+		origBase = modulePath(gomodDir)
+	}
+	rws := importRewrites(origBase, gomodDir, sr.StartDir, projPath, sr.Project.CodeDirs)
+	// fmt.Println("gmd:", gomodDir, "sd:", subDir, "pp:", projPath, "rws:", rws)
+
+	// fmt.Println(jpath)
+	os.MkdirAll(jpath, 0750)
+	goalrun.Run("cd", jpath)
+	goalib.WriteFile("job.message", message)
+	goalib.WriteFile("job.args", args)
+	goalib.WriteFile("job.label", label)
+	goalib.WriteFile("job.nruns", strconv.Itoa(max(sr.Project.Job.NRuns, 1)))
+	goalib.WriteFile("job.version", sr.Project.Version)
+	goalib.WriteFile("job.submit", time.Now().Format(sr.Project.TimeFormat))
+	goalib.WriteFile("job.status", "Submitted")
+
+	if err := sr.copyJobFiles(jid, rws); err != nil {
+		goalib.WriteFile(filepath.Join(jpath, "job.status"), "Canceled")
+		err = fmt.Errorf("Job: %s was not submitted, because its files could not be copied: %w", jid, err)
+		fmt.Println(err)
+		sr.AsyncMessageSnackbar(err.Error())
+		sr.UpdateSimsAsync()
+		return
+	}
 
 	sr.AsyncMessageSnackbar("Job: " + jid + " files copied")
 
