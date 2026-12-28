@@ -121,9 +121,10 @@ func (sr *Simmer) asteraSubmit(jid, args string) (string, error) {
 	if err := os.WriteFile("actl-queue.yaml", b.Bytes(), 0644); err != nil {
 		return "", err
 	}
-	out := goalrun.Output("actl", sr.asteraSubmitArgs(false), "<", "/dev/null")
-	fmt.Println(out)
-	if err := goalError(); err != nil {
+	jpath := sr.JobPath(jid)
+	out, all, err := runQuiet(jpath, os.Stdout, "actl", sr.asteraSubmitArgs(false)...)
+	errors.Log(os.WriteFile(filepath.Join(jpath, actlLog), []byte(all), 0644))
+	if err != nil {
 		return "", err
 	}
 	// --no-attach prints the name of the Entry

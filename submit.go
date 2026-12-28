@@ -8,6 +8,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -203,6 +204,26 @@ func (sr *Simmer) copyJobFiles(jid string, rws []importRewrite) error {
 	return errors.Join(errs...)
 }
 
+// localGoMod updates the go.mod in the given local job directory, for the
+// given module path, to use the version of the package of the project.
+// The output of the go commands is shown only if there is an error.
+func (sr *Simmer) localGoMod(jpath, modPath string, show io.Writer) error {
+	cmds := [][]string{{"mod", "edit", "-module", modPath}}
+	if sr.Project.Package != "" {
+		cmds = append(cmds, []string{"get", sr.Project.Package + "@" + sr.Project.Version})
+	}
+	if sr.Project.ExtraGoGet != "" {
+		cmds = append(cmds, append([]string{"get"}, strings.Fields(sr.Project.ExtraGoGet)...))
+	}
+	cmds = append(cmds, []string{"mod", "tidy"})
+	for _, args := range cmds {
+		if _, _, err := runQuiet(jpath, show, "go", args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // NewJob runs a new job with given parameters.
 // This is run as a separate goroutine!
 func (sr *Simmer) NewJob(jp SubmitParams) {
@@ -242,12 +263,15 @@ func (sr *Simmer) NewJob(jp SubmitParams) {
 	goalib.WriteFile("job.submit", time.Now().Format(sr.Project.TimeFormat))
 	goalib.WriteFile("job.status", "Submitted")
 
-	if err := sr.copyJobFiles(jid, rws); err != nil {
+	notSubmitted := func(why string, err error) {
 		goalib.WriteFile(filepath.Join(jpath, "job.status"), "Canceled")
-		err = fmt.Errorf("Job: %s was not submitted, because its files could not be copied: %w", jid, err)
+		err = fmt.Errorf("Job: %s was not submitted, because %s: %w", jid, why, err)
 		fmt.Println(err)
 		sr.AsyncMessageSnackbar(err.Error())
 		sr.UpdateSimsAsync()
+	}
+	if err := sr.copyJobFiles(jid, rws); err != nil {
+		notSubmitted("its files could not be copied", err)
 		return
 	}
 
@@ -266,19 +290,21 @@ func (sr *Simmer) NewJob(jp SubmitParams) {
 			sfn = filepath.Join(gomodDir, "go.sum")
 			goalrun.Run("cp", sfn, "go.sum")
 		}
-		// note: using local go here for baremetal
-		goalrun.Run("go", "mod", "edit", "-module", projPath)
-		if sr.Project.Package != "" {
-			goalrun.Run("go", "get", sr.Project.Package+"@"+sr.Project.Version)
-		}
-		if sr.Project.ExtraGoGet != "" {
-			goalrun.Run("go", "get", sr.Project.ExtraGoGet)
-		}
-		goalrun.Run("go", "mod", "tidy")
 		if isSlurm {
+			goalrun.Run("go", "mod", "edit", "-module", projPath)
+			if sr.Project.Package != "" {
+				goalrun.Run("go", "get", sr.Project.Package+"@"+sr.Project.Version)
+			}
+			if sr.Project.ExtraGoGet != "" {
+				goalrun.Run("go", "get", sr.Project.ExtraGoGet)
+			}
+			goalrun.Run("go", "mod", "tidy")
 			goalrun.Run("@0")
 			goalrun.Run("scp", "@1:go.mod", "go.mod")
 			goalrun.Run("scp", "@1:go.sum", "go.sum")
+		} else if err := sr.localGoMod(jpath, projPath, os.Stdout); err != nil {
+			notSubmitted("its go.mod could not be updated", err)
+			return
 		}
 	} else {
 		fmt.Println("go.mod file not found!")

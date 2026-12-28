@@ -76,6 +76,7 @@ For both:
 
 * The worker script exports `SIMMER_SHARED`, the mount of the shared volume (`/mnt/<pvc>`), for the `SetupScript` to use data on it, such as a large image set copied there once: `ln -s ${SIMMER_SHARED:-$HOME}/images/myset images` links to it there, and to `$HOME/images/myset` on the other servers.
 
+* The output of the `go` commands and of `actl` when a job is submitted is only shown if there is an error. For `Astera`, that of `actl` is saved in `job.actl` in the local job directory.
 * Each run writes `job.<run>.start`, `job.<run>.out` (the output of the sim, or the error of a failed build) and `job.<run>.exit` (its exit status), and `Status` is from these files: `Pending`, `Running:n`, `Done`, or `Failed:n` when n runs failed. `Fetch` also gets `job.build` and the `job.<run>.out` files.
 
 * `Status` and `Fetch` (and the upload of `Kube`) use the shared volume through a small helper pod, `simmer-<user>-<pvc>`, which mounts it (alpine, `sleep infinity`), with `kubectl exec`. Simmer creates it when it is not running. Delete it with `kubectl delete pod -n <namespace> simmer-<user>-<pvc>` when it is not needed.

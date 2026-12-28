@@ -3,8 +3,8 @@ module github.com/emer/simmer
 go 1.27.0
 
 require (
-	cogentcore.org/core v0.5.70
-	cogentcore.org/lab v0.2.34
+	cogentcore.org/core v0.5.71
+	cogentcore.org/lab v0.2.35
 	github.com/mitchellh/go-homedir v1.1.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/mod v0.41.0
